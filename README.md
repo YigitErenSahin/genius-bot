@@ -346,7 +346,7 @@ issuelar = issuelari_cek(depo="facebook/react", adet=50)
 | Ad Soyad | GitHub | Rol |
 |----------|--------|-----|
 | Yiğit Eren Şahin | [@YigitErenSahin](https://github.com/YigitErenSahin) | _(Rolünüzü ekleyin)_ |
-| _(Üye 2 Ad Soyad)_ | _(@kullaniciadi)_ | _(Rolü ekleyin)_ |
+| Bertu Usta       | [@bertuusta](https://github.com/bertuusta) | _(Rolünüzü ekleyin)_ |
 | _(Üye 3 Ad Soyad - opsiyonel)_ | _(@kullaniciadi)_ | _(Rolü ekleyin)_ |
 
 ---
