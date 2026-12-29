@@ -1,5 +1,5 @@
 from veri import issuelari_cek
-from grafik import grafik_olustur
+from grafik import veriyi_isle_ve_grafik_olustur
 from analiz import issuelari_analiz_et
 from bot import rapor_gonder
 
@@ -9,12 +9,13 @@ def main():
     issuelar = issuelari_cek()
     print(f"{len(issuelar)} issue çekildi.")
 
-    # 2. Etiketlere göre grafik çiz
-    grafik_yolu = grafik_olustur(issuelar)
+    # 2. Pandas ile işle, grupla ve grafik çiz
+    grafik_yolu, pandas_ozet = veriyi_isle_ve_grafik_olustur(issuelar)
     print("Grafik hazır.")
+    print(pandas_ozet["ozet_tablo"].head(10).to_string(index=False))
 
-    # 3. Gemini ile 3 maddelik özet al
-    ozet = issuelari_analiz_et(issuelar)
+    # 3. İşlenmiş veriyi Gemini'ye gönder, 3 maddelik özet al
+    ozet = issuelari_analiz_et(pandas_ozet["islenmis_issuelar"], pandas_ozet)
     print("Analiz hazır.")
 
     # 4. Discord'a gönder
