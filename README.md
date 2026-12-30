@@ -14,7 +14,7 @@
 | Bağlantı | Adres |
 |----------|-------|
 | 🔗 **GitHub Deposu** | https://github.com/YigitErenSahin/genius-bot |
-| 🎥 **YouTube Açıklama Videosu** | _(15–25 dakikalık anlatım videosu bağlantısını buraya ekleyin)_ |
+| 🎥 **YouTube Açıklama Videosu** |https://youtu.be/uxA5toYP1Qw |
 
 ---
 
