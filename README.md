@@ -343,8 +343,8 @@ issuelar = issuelari_cek(depo="facebook/react", adet=50)
 
 ## Geliştiriciler / Ekip
 
-| Ad Soyad | GitHub | Rol |
-|----------|--------|-----|
+| Ad Soyad | GitHub 
+|----------|--------|
 | Yiğit Eren Şahin | [@YigitErenSahin](https://github.com/YigitErenSahin) 
 | Bertu Usta       | [@bertuusta](https://github.com/bertuusta) 
 
