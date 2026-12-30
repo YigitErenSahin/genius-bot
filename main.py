@@ -1,10 +1,16 @@
+import sys
 from veri import issuelari_cek
 from grafik import veriyi_isle_ve_grafik_olustur
 from analiz import issuelari_analiz_et
-from bot import rapor_gonder
+from bot import botu_baslat, rapor_gonder
+
+# Windows terminalinde Türkçe/emoji karakter hatası olmaması için UTF-8 ayarı
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
-def main():
+def rapor_olustur():
+    """Adım 1 -> 2 -> 3 boru hattını çalıştırır ve (metin, grafik_yolu) döndürür."""
     # 1. Canlı veriyi GitHub API'den çek
     issuelar = issuelari_cek()
     print(f"{len(issuelar)} issue çekildi.")
@@ -18,9 +24,19 @@ def main():
     ozet = issuelari_analiz_et(pandas_ozet["islenmis_issuelar"], pandas_ozet)
     print("Analiz hazır.")
 
-    # 4. Discord'a gönder
     metin = "📊 **Günlük Geliştirici Raporu**\n\n" + ozet
-    rapor_gonder(metin, grafik_yolu)
+    return metin, grafik_yolu
+
+
+def main():
+    if "--tek-sefer" in sys.argv:
+        # Tek seferlik çalıştır, raporu gönder ve çık
+        metin, grafik_yolu = rapor_olustur()
+        rapor_gonder(metin, grafik_yolu)
+        return
+
+    # Varsayılan: Botu sürekli aktif başlat (açılışta + 24 saatte bir + /rapor)
+    botu_baslat(rapor_olustur)
 
 
 if __name__ == "__main__":

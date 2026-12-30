@@ -66,8 +66,8 @@ flowchart LR
 | **1. Veri Çekme** | `veri.py` | `issuelari_cek()` | Repo adı (`python/cpython`), adet (`30`), opsiyonel `GITHUB_TOKEN` | Gerçek issue sözlüklerinden oluşan liste |
 | **2. İşleme & Görselleştirme** | `grafik.py` | `veriyi_isle_ve_grafik_olustur()` | Ham issue listesi, `dosya_yolu="grafik.png"` | `(dosya_yolu, pandas_ozet)` ve filigranlı PNG grafik |
 | **3. LLM Analizi** | `analiz.py` | `issuelari_analiz_et()` | `islenmis_issuelar`, `pandas_ozet`, `model` | 3 maddelik Türkçe yönetici özeti (`str`) |
-| **4. Bildirim** | `bot.py` | `rapor_gonder()` | Rapor metni ve `grafik_yolu` | Discord kanalına mesaj + grafik eki |
-| **Orkestrasyon** | `main.py` | `main()` | `.env` yapılandırması | Tüm boru hattının sırayla çalıştırılması |
+| **4. Bildirim** | `bot.py` | `botu_baslat()` / `rapor_gonder()` | Rapor üretici fonksiyonu veya hazır metin/grafik | Sürekli aktif bot (24 saatte bir otomatik + `/rapor`) veya tek seferlik gönderim |
+| **Orkestrasyon** | `main.py` | `rapor_olustur()` / `main()` | `.env` yapılandırması ve opsiyonel `--tek-sefer` bayrağı | Varsayılan olarak kalıcı botu başlatma veya tek seferlik rapor |
 
 ---
 
@@ -135,20 +135,23 @@ genius-bot/
 
 ### 4. `bot.py` — Discord Bildirim Botu
 
-- **Fonksiyon:** `rapor_gonder(metin, grafik_yolu=None)`
-- **Bağlantı:** `discord.Client(intents=discord.Intents.default())` ve `DISCORD_TOKEN` ile bağlanır.
+- **Fonksiyonlar:**
+  - `botu_baslat(rapor_uretici, saat_araligi=24)`: Botu sürekli çevrimiçi tutar (`commands.Bot(command_prefix="!", intents=discord.Intents.default())`; ayrıcalıklı Message Content Intent gerekmez).
+  - `rapor_gonder(metin, grafik_yolu=None)`: Tek seferlik rapor gönderip oturumu kapatan geriye dönük uyumlu yardımcı fonksiyondur.
+- **Zamanlanmış Otomatik Görev:** `@tasks.loop(hours=saat_araligi)` ile açılışta ve ardından her 24 saatte bir hedef kanala otomatik rapor gönderir; hatalar yakalanıp loglanır ve döngü kesilmez.
+- **Anlık Slash Komutu (`/rapor`):** `@bot.tree.command(name="rapor")` ile kullanıcılar diledikleri anda canlı rapor isteyebilir (`defer(thinking=True)` + `followup.send`).
+- **Eşzamanlılık ve Bloklama Koruması:** Senkron boru hattı `asyncio.to_thread(rapor_uretici)` içinde çalıştırılarak Discord bağlantısı canlı tutulur; `asyncio.Lock` ile aynı anda iki raporun `grafik.png` dosyasını ezmesi engellenir.
 - **Mesaj ve Dosya Gönderimi:**
-  - `on_ready` olayında `fetch_channel(int(os.getenv("CHANNEL_ID")))` ile hedef kanal alınır.
-  - Discord'un 2000 karakterlik mesaj sınırına uyum için `metin[:2000]` kırpması uygulanır.
+  - `fetch_channel(kanal_id)` ile hedef kanal alınır; Discord'un 2000 karakter sınırına uyum için `metin[:2000]` kırpması uygulanır.
   - `grafik_yolu` verilmişse `discord.File(grafik_yolu)` ile grafik dosyası mesaja eklenir.
-- **Temiz Kapanış:** Gönderim tamamlansa da hata oluşsa da `finally` bloğundaki `await client.close()` ile bot oturumu güvenli şekilde sonlandırılır.
+  - `on_ready` içinde bot durumu `python/cpython issues` izliyor olarak ayarlanır ve slash komutları senkronize edilir.
 
 ### 5. `main.py` — Orkestrasyon
 
-- **Fonksiyon:** `main()`
-- Sırasıyla `issuelari_cek()` → `veriyi_isle_ve_grafik_olustur(issuelar)` → `issuelari_analiz_et(pandas_ozet["islenmis_issuelar"], pandas_ozet)` → `rapor_gonder(metin, grafik_yolu)` adımlarını çalıştırır.
+- **Fonksiyonlar:**
+  - `rapor_olustur()`: Sırasıyla `issuelari_cek()` → `veriyi_isle_ve_grafik_olustur(issuelar)` → `issuelari_analiz_et(pandas_ozet["islenmis_issuelar"], pandas_ozet)` adımlarını çalıştırır ve `📊 **Günlük Geliştirici Raporu**\n\n` başlığıyla `(metin, grafik_yolu)` döndürür.
+  - `main()`: Varsayılan olarak `botu_baslat(rapor_olustur)` çağrısıyla botu sürekli aktif başlatır. `--tek-sefer` argümanı verilirse tek bir rapor üretip `rapor_gonder(metin, grafik_yolu)` ile gönderir ve çıkar.
 - Her adımda terminale kısa durum bilgisi ve ilk 10 etiket özet tablosunu yazdırır.
-- Discord mesajının başına `📊 **Günlük Geliştirici Raporu**\n\n` başlığını ekleyerek Gemini özetini ve grafiği gönderir.
 
 ---
 
@@ -245,7 +248,7 @@ GITHUB_TOKEN=
 ### Discord Bot Token ve Kanal ID
 1. [Discord Developer Portal](https://discord.com/developers/applications) sayfasında **New Application** ile yeni bir uygulama oluşturun.
 2. Sol menüden **Bot** sekmesine geçip **Reset Token** (veya kopyalama) ile token'ı alın ve `.env` dosyasındaki `DISCORD_TOKEN` alanına yazın.
-3. **OAuth2 → URL Generator** bölümünde `bot` kapsamını (scope), bot izinlerinde ise **Send Messages** ve **Attach Files** izinlerini seçin.
+3. **OAuth2 → URL Generator** bölümünde `bot` ve `/rapor` slash komutu için `applications.commands` kapsamlarını (scopes), bot izinlerinde ise **Send Messages** ve **Attach Files** izinlerini seçin.
 4. Oluşan davet bağlantısını tarayıcıda açıp botu hedef Discord sunucunuza ekleyin.
 5. Discord uygulamasında **Kullanıcı Ayarları → Gelişmiş → Geliştirici Modu**'nu açın.
 6. Raporun düşmesini istediğiniz kanala sağ tıklayıp **Kanal Kimliğini Kopyala (Copy Channel ID)** seçeneğini kullanın ve `.env` dosyasındaki `CHANNEL_ID` alanına yapıştırın.
@@ -254,7 +257,7 @@ GITHUB_TOKEN=
 
 ## Çalıştırma ve Test
 
-### Tüm Boru Hattını Çalıştırma
+### Sürekli Aktif Bot Modu (Varsayılan)
 
 ```bash
 python main.py
@@ -262,16 +265,28 @@ python main.py
 
 *(Windows'ta `python` komutu tanınmıyorsa `py main.py` kullanabilirsiniz.)*
 
+Bot çevrimiçi kalır, açılışta ve her 24 saatte bir hedef kanala otomatik rapor gönderir. Discord kanalında `/rapor` yazarak istediğiniz anda canlı rapor üretebilirsiniz. Kapatmak için terminalde `Ctrl + C` tuşlarına basın.
+
+### Tek Seferlik Çalıştırma
+
+```bash
+python main.py --tek-sefer
+```
+
+Tek bir rapor üretip Discord kanalına gönderir ve botu kapatır.
+
 Örnek terminal çıktısı:
 
 ```text
+Bot çevrimiçi: genius-bot#1234 (ID: ...)
+1 slash komutu '...' sunucusuna senkronize edildi.
 30 issue çekildi.
 Grafik hazır.
       Etiket  Issue Sayısı  Oran (%)
    type-bug            14      46.7
    ...
 Analiz hazır.
-Rapor gönderildi.
+Otomatik rapor gönderildi. (Sonraki rapor 24 saat sonra)
 ```
 
 ### Modülleri Tek Tek Bağımsız Test Etme
@@ -282,7 +297,7 @@ Her dosya `if __name__ == "__main__":` bloğuna sahiptir ve ayrı ayrı çalış
 python veri.py    # GitHub API'den canlı 30 issue çeker ve ilk 5'ini yazdırır
 python grafik.py  # Canlı veriyle Pandas özet tablosu ve grafik.png üretir
 python analiz.py  # Adım 1 -> 2 -> 3 akışını çalıştırıp Gemini özetini yazdırır
-python bot.py     # Hedef Discord kanalına "Merhaba! Bot çalışıyor." test mesajı gönderir
+python bot.py     # Botu sürekli aktif başlatıp rapor akışına bağlar
 ```
 
 ---
